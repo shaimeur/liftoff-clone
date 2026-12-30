@@ -3,112 +3,105 @@ import Charts
 
 struct RanksView: View {
     let xp: Int
-    private let tiers = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master", "Champion"]
     var body: some View {
-        Text("Ranks & Leaderboards").font(.largeTitle.bold())
+        Text("Ranks").font(.largeTitle.bold())
         RankCard(xp: xp)
-        Text("The climb").font(.title2.bold())
+        Text("Rank ladder").font(.title2.bold())
         LiftCard {
-            ForEach(tiers, id: \.self) { tier in
-                HStack {
-                    Image(systemName: "shield.fill").foregroundStyle(tier == "Gold" ? .yellow : LiftoffTheme.violet)
-                    Text(tier).font(.headline)
+            ForEach(Rank.ladder) { rank in
+                let current = rank == Rank.current(xp)
+                HStack(spacing: 12) {
+                    RankEmblem(xp: rank.xp).frame(width: 48, height: 40).opacity(rank.xp <= xp ? 1 : 0.5)
+                    Text(rank.name).font(.headline)
                     Spacer()
-                    if tier == "Gold" { Text("Starting tier").font(.caption).foregroundStyle(.secondary) }
-                }.frame(minHeight: 44)
+                    if current { Text("You").foregroundStyle(Lift.accent).bold() }
+                    else if rank.xp < xp { Image(systemName: "checkmark.circle.fill").foregroundStyle(Lift.mint) }
+                    else { Text("\(rank.xp.formatted()) XP").font(.subheadline).foregroundStyle(Lift.muted) }
+                }
             }
         }
-        LiftCard {
-            Label("Leaderboards coming soon", systemImage: "person.3.fill").font(.headline)
-            Text("Friends, gym, and global rankings need an online account and verified scoring. Your local workouts are ready to track now.")
-                .foregroundStyle(.secondary)
-        }
+        Text("Start with 500 XP and earn 20 XP per completed set. Your rank reflects workouts saved on this device.")
+            .font(.footnote).foregroundStyle(Lift.muted)
     }
 }
 
-struct SocialView: View {
+struct SquadView: View {
+    let week: TrainingWeek
+    let latest: Workout?
+    @AppStorage("liftoff.challenge") private var target = 30
     var body: some View {
-        Text("Squad Feed").font(.caption.bold()).foregroundStyle(LiftoffTheme.cyan)
-        Text("Stronger together.").font(.largeTitle.bold())
+        Text("Squad").font(.largeTitle.bold())
         LiftCard {
-            Label("SOCIAL PREVIEW", systemImage: "sparkles").font(.caption).foregroundStyle(LiftoffTheme.cyan)
-            Text("Weekend 30k\nVolume Duel").font(.title.bold())
-            Text("Challenge your squad to lift 30,000 kg over a weekend.").foregroundStyle(.secondary)
-            ProgressView(value: 0.83).tint(LiftoffTheme.violet)
-            Text("Example challenge · 24,800 / 30,000 kg").font(.caption).foregroundStyle(.secondary)
+            Label("WEEKLY CHALLENGE", systemImage: "flag.checkered").font(.caption.bold()).foregroundStyle(Lift.accent)
+            Text("\(week.sets) of \(target) sets").font(.largeTitle.bold())
+            ProgressView(value: Double(min(target, week.sets)), total: Double(target))
+            if week.sets >= target { Label("Goal reached", systemImage: "checkmark.seal.fill").foregroundStyle(Lift.mint) }
+            Stepper("Weekly target  ·  \(target)", value: $target, in: 5...150, step: 5)
+            Text("Your completed sets count automatically. Share the same goal with friends and compare totals in your group chat.")
+                .font(.subheadline).foregroundStyle(Lift.muted)
+            ShareLink(item: "Let’s each log \(target) sets this week! I’m at \(week.sets) sets on Liftoff. How many have you done?") {
+                Label("Share challenge", systemImage: "square.and.arrow.up")
+            }.buttonStyle(LiftButton())
         }
-        LiftCard {
-            Label("Your squad is up next", systemImage: "person.2.circle.fill").font(.headline)
-            Text("Invites, shared PRs, reactions, and private challenges will be available once the social service is connected.")
-                .foregroundStyle(.secondary)
+        if let latest {
+            Text("Latest workout").font(.title2.bold())
+            WorkoutSummaryView(workout: latest)
         }
     }
 }
 
 struct ProfileView: View {
     let store: LiftoffStore
+    let edit: () -> Void
+    let insights: () -> Void
     @AppStorage("liftoff.name") private var name = ""
     @AppStorage("liftoff.goal") private var goal = "Build Muscle"
-    @State private var proPresented = false
-
+    @AppStorage("liftoff.experience") private var experience = "Rookie"
     var body: some View {
-        HStack(spacing: 16) {
-            Image(systemName: "person.crop.circle.fill").font(.system(size: 64)).foregroundStyle(LiftoffTheme.gradient)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(name.isEmpty ? "Your profile" : name).font(.title.bold())
-                Text(goal).foregroundStyle(LiftoffTheme.cyan)
-            }
+        HStack {
+            Text(name.isEmpty ? "Profile" : name).font(.largeTitle.bold())
+            Spacer()
+            Button(action: edit) { Image(systemName: "gearshape").font(.title2).frame(width: 44, height: 44) }
+                .accessibilityLabel("Training setup")
         }
         LiftCard {
-            TextField("Your name", text: $name).textContentType(.givenName).frame(minHeight: 48)
+            Button(action: edit) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Training setup").font(.headline)
+                        Text("\(goal) · \(experience)").font(.subheadline).foregroundStyle(Lift.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                }
+            }
+            Divider()
             HStack {
                 Metric(title: "Workouts", value: "\(store.history.count)")
-                Metric(title: "Lifted", value: "\(store.totalVolume.formatted()) kg")
+                Metric(title: "Total volume", value: "\(store.totalVolume.formatted()) kg")
             }
         }
-        Text("Volume progression").font(.title2.bold())
         LiftCard {
+            Text("Volume by day").font(.headline)
             if store.history.isEmpty {
-                Text("Your progress starts with your first workout.").foregroundStyle(.secondary)
+                Text("Log your first workout to see your lifting volume.").foregroundStyle(Lift.muted)
             } else {
                 Chart(store.history) { workout in
-                    BarMark(x: .value("Date", workout.started), y: .value("Volume (kg)", workout.volume))
-                        .foregroundStyle(LiftoffTheme.gradient)
-                }.frame(height: 180)
-                .accessibilityLabel("Workout volume in kilograms over time")
+                    BarMark(x: .value("Day", workout.date, unit: .day), y: .value("Volume (kg)", workout.volume))
+                        .foregroundStyle(Lift.gradient)
+                }.frame(height: 170)
+                Text("Total weight lifted in kg").font(.caption).foregroundStyle(Lift.muted)
             }
         }
-        LiftCard {
-            Label("Liftoff Pro", systemImage: "crown.fill").font(.title2.bold())
-            Text("More insight. More ways to climb.").foregroundStyle(.secondary)
-            Button("Explore Pro") { proPresented = true }.buttonStyle(LiftButton())
-        }
-        Text("Workouts are saved on this device. Cloud sync is not connected.")
-            .font(.footnote).foregroundStyle(.secondary)
-            .sheet(isPresented: $proPresented) { ProView() }
-    }
-}
-
-struct ProView: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    Image(systemName: "crown.fill").font(.system(size: 70)).foregroundStyle(LiftoffTheme.gradient)
-                    Text("Climb faster\nwith Liftoff Pro").font(.largeTitle.bold())
-                    Text("Planned Pro features").foregroundStyle(LiftoffTheme.cyan)
-                    LiftCard {
-                        Label("Per-muscle rank breakdown", systemImage: "checkmark.circle.fill")
-                        Label("Full strength and 1RM history", systemImage: "checkmark.circle.fill")
-                        Label("Custom squad challenges", systemImage: "checkmark.circle.fill")
-                    }
-                    Text("Subscriptions are not available in this build. Pricing and a free trial will appear here after StoreKit products are configured.")
-                        .foregroundStyle(.secondary)
-                }.padding(24)
+        Button(action: insights) {
+            LiftCard {
+                HStack {
+                    Label("Liftoff Pro", systemImage: "crown.fill").font(.title3.bold()).foregroundStyle(Lift.gold)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                }
+                Text("Explore strength trends and muscle breakdowns.").font(.subheadline).foregroundStyle(Lift.muted)
             }
-            .background(LiftoffTheme.ground)
-            .toolbar { Button("Done") { dismiss() } }
-        }.preferredColorScheme(.dark)
+        }
     }
 }

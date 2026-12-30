@@ -1,0 +1,41 @@
+{
+  "identifier" : "635412A5-EA24-4FEC-AACF-4CF7720A335A",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "90810488",
+      "localizations" : [],
+      "name" : "Liftoff Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "7382109345",
+          "localizations" : [
+            {
+              "description" : "Track estimated max lifts and review sets by muscle group.",
+              "displayName" : "Liftoff Pro Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "liftoff.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Liftoff Pro Monthly",
+          "subscriptionGroupID" : "90810488",
+          "type" : "RecurringSubscription",
+          "winBackOffers" : []
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 4, "minor" : 0 }
+}
